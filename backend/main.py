@@ -1,6 +1,6 @@
 
 from contextlib import asynccontextmanager
-from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path
 
 from fastapi import (
     FastAPI,
@@ -8,6 +8,10 @@ from fastapi import (
     HTTPException,
     status
 )
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -28,9 +32,17 @@ from app.services.reminder_service import (
 from app.api.routes.whatsapp import router as whatsapp_router
 
 
-# =====================================
+# =========================================================
+# RUTAS DEL PROYECTO Y FRONTEND
+# =========================================================
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = BASE_DIR / "frontend"
+
+
+# =========================================================
 # PROGRAMADOR AUTOMÁTICO
-# =====================================
+# =========================================================
 
 scheduler = BackgroundScheduler(timezone="America/Lima")
 
@@ -54,9 +66,9 @@ async def lifespan(app: FastAPI):
     scheduler.shutdown(wait=False)
 
 
-# =====================================
+# =========================================================
 # CONFIGURACIÓN DE FASTAPI
-# =====================================
+# =========================================================
 
 app = FastAPI(
     title="AbuelitoSeguro",
@@ -70,9 +82,9 @@ Base.metadata.create_all(bind=engine)
 app.include_router(whatsapp_router)
 
 
-# =====================================
+# =========================================================
 # AUTENTICACIÓN
-# =====================================
+# =========================================================
 
 security = HTTPBearer()
 
@@ -103,9 +115,9 @@ def obtener_familiar_actual(
     return familiar
 
 
-# =====================================
+# =========================================================
 # VERIFICAR PROPIEDAD DEL ADULTO
-# =====================================
+# =========================================================
 
 def verificar_adulto(
     adulto_id: int,
@@ -126,16 +138,13 @@ def verificar_adulto(
     return adulto
 
 
-# =====================================
+# =========================================================
 # INICIO Y ESTADO
-# =====================================
+# =========================================================
 
 @app.get("/")
 def inicio():
-    return {
-        "mensaje": "Bienvenido a AbuelitoSeguro",
-        "estado": "Backend funcionando"
-    }
+    return FileResponse(FRONTEND_DIR / "login.html")
 
 
 @app.get("/health")
@@ -143,9 +152,9 @@ def verificar_estado():
     return {"status": "ok"}
 
 
-# =====================================
+# =========================================================
 # REGISTRO DE FAMILIARES
-# =====================================
+# =========================================================
 
 @app.post(
     "/familiares/registro",
@@ -182,9 +191,9 @@ def registrar_familiar(
     return nuevo_familiar
 
 
-# =====================================
+# =========================================================
 # INICIO DE SESIÓN
-# =====================================
+# =========================================================
 
 @app.post("/familiares/login")
 def iniciar_sesion(
@@ -215,23 +224,23 @@ def iniciar_sesion(
     }
 
 
-# =====================================
+# =========================================================
 # PERFIL DEL FAMILIAR
-# =====================================
+# =========================================================
 
 @app.get(
     "/familiares/me",
     response_model=schemas.FamiliarResponse
 )
 def obtener_perfil(
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     return familiar
 
 
-# =====================================
+# =========================================================
 # ADULTOS MAYORES
-# =====================================
+# =========================================================
 
 @app.post(
     "/adultos/",
@@ -241,7 +250,7 @@ def obtener_perfil(
 def registrar_adulto(
     adulto: schemas.AdultoCreate,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     nuevo_adulto = models.AdultoMayor(
         **adulto.model_dump(),
@@ -261,16 +270,16 @@ def registrar_adulto(
 )
 def listar_adultos(
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     return db.query(models.AdultoMayor).filter(
         models.AdultoMayor.familiar_id == familiar.id
     ).all()
 
 
-# =====================================
+# =========================================================
 # MEDICAMENTOS
-# =====================================
+# =========================================================
 
 @app.post(
     "/medicamentos/",
@@ -279,7 +288,7 @@ def listar_adultos(
 def registrar_medicamento(
     medicamento: schemas.MedicamentoCreate,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     verificar_adulto(
         medicamento.adulto_id,
@@ -305,7 +314,7 @@ def registrar_medicamento(
 def listar_medicamentos(
     adulto_id: int,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     verificar_adulto(adulto_id, familiar.id, db)
 
@@ -314,9 +323,9 @@ def listar_medicamentos(
     ).all()
 
 
-# =====================================
+# =========================================================
 # CONFIRMACIONES
-# =====================================
+# =========================================================
 
 @app.post(
     "/confirmaciones/",
@@ -325,7 +334,7 @@ def listar_medicamentos(
 def registrar_confirmacion(
     confirmacion: schemas.ConfirmacionCreate,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     verificar_adulto(
         confirmacion.adulto_id,
@@ -363,7 +372,7 @@ def registrar_confirmacion(
 def listar_confirmaciones(
     adulto_id: int,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     verificar_adulto(adulto_id, familiar.id, db)
 
@@ -372,9 +381,9 @@ def listar_confirmaciones(
     ).all()
 
 
-# =====================================
+# =========================================================
 # ALERTAS
-# =====================================
+# =========================================================
 
 @app.post(
     "/alertas/",
@@ -383,7 +392,7 @@ def listar_confirmaciones(
 def generar_alerta(
     alerta: schemas.AlertaCreate,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     verificar_adulto(alerta.adulto_id, familiar.id, db)
 
@@ -403,7 +412,7 @@ def generar_alerta(
 def listar_alertas(
     adulto_id: int,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     verificar_adulto(adulto_id, familiar.id, db)
 
@@ -419,7 +428,7 @@ def listar_alertas(
 def atender_alerta(
     alerta_id: int,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     alerta = db.query(models.Alerta).join(
         models.AdultoMayor
@@ -441,9 +450,10 @@ def atender_alerta(
 
     return alerta
 
-# =====================================
+
+# =========================================================
 # RECORDATORIOS
-# =====================================
+# =========================================================
 
 @app.post(
     "/recordatorios/probar/{medicamento_id}",
@@ -452,7 +462,7 @@ def atender_alerta(
 def probar_recordatorio(
     medicamento_id: int,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     medicamento = db.query(models.Medicamento).join(
         models.AdultoMayor
@@ -488,7 +498,7 @@ def probar_recordatorio(
 def listar_recordatorios(
     adulto_id: int,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     verificar_adulto(adulto_id, familiar.id, db)
 
@@ -499,16 +509,15 @@ def listar_recordatorios(
     ).all()
 
 
-# =====================================
+# =========================================================
 # PROCESAR RESPUESTAS
-# =====================================
-
+# =========================================================
 
 @app.post("/respuestas/procesar")
 def procesar_respuesta_adulto(
     datos: schemas.RespuestaProcesar,
     db: Session = Depends(get_db),
-    familiar = Depends(obtener_familiar_actual)
+    familiar=Depends(obtener_familiar_actual)
 ):
     try:
         verificar_adulto(
@@ -533,6 +542,10 @@ def procesar_respuesta_adulto(
         )
 
 
+# =========================================================
+# CORS
+# =========================================================
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -541,5 +554,19 @@ app.add_middleware(
     ],
     allow_credentials=False,
     allow_methods=["*"],
-    allow_headers=["*"],
+    allow_headers=["*"]
+)
+
+
+# =========================================================
+# SERVIR FRONTEND
+# =========================================================
+
+app.mount(
+    "/",
+    StaticFiles(
+        directory=str(FRONTEND_DIR),
+        html=True
+    ),
+    name="frontend"
 )

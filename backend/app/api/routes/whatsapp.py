@@ -37,6 +37,29 @@ def normalizar_telefono(telefono: str) -> str:
         if caracter.isdigit()
     )
 
+def extraer_respuesta(mensaje: dict):
+    tipo = mensaje.get("type")
+
+    if tipo == "text":
+        return mensaje.get("text", {}).get("body", "")
+
+    if tipo == "interactive":
+        interactive = mensaje.get("interactive", {})
+        respuesta = interactive.get("button_reply", {})
+
+        respuestas_botones = {
+            "medicamento_confirmado": "Ya lo tomé",
+            "medicamento_pendiente": "Todavía no",
+            "solicitar_ayuda": "Necesito ayuda"
+        }
+
+        identificador = respuesta.get("id")
+
+        return respuestas_botones.get(identificador, "")
+
+    return ""
+
+
 
 def obtener_recordatorio_pendiente(db: Session, adulto_id: int):
     ahora = datetime.now(ZONA_HORARIA).replace(tzinfo=None)
@@ -156,11 +179,8 @@ async def recibir_mensaje_whatsapp(
 
                 for mensaje in mensajes:
 
-                    if mensaje.get("type") != "text":
-                        continue
-
                     telefono = mensaje.get("from")
-                    texto = mensaje.get("text", {}).get("body", "")
+                    texto = extraer_respuesta(mensaje)
 
                     if not telefono or not texto:
                         continue

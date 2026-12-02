@@ -6,15 +6,16 @@ from sqlalchemy.exc import IntegrityError
 
 from app.database import SessionLocal
 from app import models
-from app.services.whatsapp_service import enviar_mensaje_whatsapp
+from app.services.whatsapp_service import enviar_mensaje_interactivo
 
 
 ZONA_HORARIA = ZoneInfo("America/Lima")
 
 
+
 def enviar_recordatorio(recordatorio, adulto):
     """
-    Intenta enviar el recordatorio al WhatsApp del adulto mayor.
+    Envía un recordatorio interactivo al WhatsApp del adulto mayor.
     """
 
     telefono = adulto.telefono
@@ -31,7 +32,7 @@ def enviar_recordatorio(recordatorio, adulto):
         return False
 
     try:
-        enviar_mensaje_whatsapp(
+        enviar_mensaje_interactivo(
             destinatario=telefono,
             mensaje=recordatorio.mensaje
         )
@@ -42,6 +43,7 @@ def enviar_recordatorio(recordatorio, adulto):
             f"Error enviando WhatsApp al adulto {adulto.id}: {error}"
         )
         return False
+
 
 
 def generar_recordatorios_del_minuto():
